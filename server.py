@@ -957,6 +957,24 @@ class ModdeckHandler(BaseHTTPRequestHandler):
             return None
         return self.ctx.db.user_for_session(token)
 
+    def _client_ip(self) -> str:
+        """Client address used for login rate limiting.
+
+        Behind Fly.io (or another reverse proxy) every connection seems to come from the
+        proxy, so one person's failed attempts would lock everyone out. With
+        MODDECK_TRUST_PROXY=1, trust the proxy's client headers instead.
+        """
+        if os.environ.get("MODDECK_TRUST_PROXY") == "1":
+            fly_ip = self.headers.get("Fly-Client-IP", "").strip()
+            if fly_ip:
+                return fly_ip
+            forwarded = self.headers.get("X-Forwarded-For", "")
+            if forwarded:
+                first = forwarded.split(",")[0].strip()
+                if first:
+                    return first
+        return self.client_address[0] if self.client_address else "unknown"
+
     def _is_https(self) -> bool:
         if os.environ.get("MODDECK_SECURE_COOKIES") == "1":
             return True
@@ -1388,7 +1406,7 @@ class ModdeckHandler(BaseHTTPRequestHandler):
             self._error(400, "Enter your username/email and password.")
             return
         identifier = identifier.strip()[:254]
-        client_key = self.client_address[0] if self.client_address else "unknown"
+        client_key = self._client_ip()
         if self._login_rate_limited(client_key):
             self._error(429, "Too many attempts. Wait a few minutes and try again.")
             return

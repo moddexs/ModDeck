@@ -4,9 +4,9 @@
 
 ModDeck is a self-hosted, $0 mod-sharing platform: a Python standard-library server with SQLite and local file storage, a modern dark website, a real-time live feed, and a native Windows desktop app. Upload a mod, say which game it's for, and it appears on every connected screen instantly.
 
-**Live showcase (GitHub Pages):** https://dylanhaase299-jpg.github.io/ModDeck/  
-**Repository:** https://github.com/dylanhaase299-jpg/ModDeck  
-**Download for Windows:** https://github.com/dylanhaase299-jpg/ModDeck/releases/latest/download/ModdeckDesktop.exe
+**Live showcase (GitHub Pages):** https://moddexs.github.io/ModDeck/  
+**Repository:** https://github.com/moddexs/ModDeck  
+**Download for Windows:** https://github.com/moddexs/ModDeck/releases/latest/download/ModdeckDesktop.exe
 
 ![ModDeck Desktop](docs/assets/shot-desktop.jpg)
 
@@ -51,7 +51,7 @@ This creates three creators and six sample mods. Demo password: `moddeck-demo` (
 
 ## The desktop app
 
-Download `ModdeckDesktop.exe` from [Releases](https://github.com/dylanhaase299-jpg/ModDeck/releases/latest) and run it — it is self-contained (win-x64), so no .NET runtime install is needed.
+Download `ModdeckDesktop.exe` from [Releases](https://github.com/moddexs/ModDeck/releases/latest) and run it — it is self-contained (win-x64), so no .NET runtime install is needed.
 
 - First launch asks for a **server URL** (default `http://127.0.0.1:8080`), then lets you sign in or create an account.
 - The server URL and "remember me" choice are saved to `%APPDATA%\Moddeck\settings.json`. Without "remember me", the session cookie is kept in memory only for that run.
@@ -83,7 +83,7 @@ dotnet run --project desktop\ModdeckDesktop\ModdeckDesktop.csproj
 
 ### GitHub Pages
 
-`docs/` is a static showcase site for the project, published with GitHub Pages at https://dylanhaase299-jpg.github.io/ModDeck/. GitHub Pages can only host static files, so the live uploads, accounts and SSE feed run on your own ModDeck server — the Pages site links to the source, setup steps and the desktop release download. The repo must be public for Pages to be free.
+`docs/` is a static showcase site for the project, published with GitHub Pages at https://moddexs.github.io/ModDeck/. GitHub Pages can only host static files, so the live uploads, accounts and SSE feed run on your own ModDeck server — the Pages site links to the source, setup steps and the desktop release download. The repo must be public for Pages to be free.
 
 ## Project layout
 

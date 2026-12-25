@@ -1,0 +1,22 @@
+# Runtime data
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Python
+__pycache__/
+*.py[cod]
+
+# .NET / WPF build output
+desktop/**/bin/
+desktop/**/obj/
+*.user
+.vs/
+
+# Locally published desktop build (shipped as a GitHub Release asset instead)
+downloads/*.exe
+
+# OS / editor
+.DS_Store
+Thumbs.db

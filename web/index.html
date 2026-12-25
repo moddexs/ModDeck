@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#06070a">
+  <meta name="description" content="Moddeck is a live mod library for every game. Upload a mod, pick the game, and it appears on everyone's screen instantly — on the web and in the desktop app.">
+  <title>Moddeck — Share mods. Watch them go everywhere.</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="/assets/favicon-256.png" type="image/png" sizes="256x256">
+  <link rel="apple-touch-icon" href="/assets/favicon-256.png">
+  <link rel="preload" href="/assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles-feed.css">
+  <link rel="stylesheet" href="/styles-pages.css">
+  <link rel="stylesheet" href="/styles-modals.css">
+  <link rel="stylesheet" href="/responsive.css">
+</head>
+<body>
+
+<!-- SVG icon sprite -->
+<svg class="icon-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 5.4 10.4 4.3v7.2H3zM11.9 4.1 21 2.8v8.7h-9.1zM3 12.5h7.4v7.2L3 18.6zM11.9 12.5H21v8.7l-9.1-1.3z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15v4M17 17h4M5 3v3M3.5 4.5h3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+    <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c6.5 0 10 8 10 8a17.6 17.6 0 0 1-2.16 3.19"/><path d="M6.61 6.61A17.6 17.6 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.39-1.61"/><path d="M9.88 9.88a3 3 0 0 0 4.24 4.24"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="i-log-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-badge-check" viewBox="0 0 24 24"><path d="M12 2.5 14.4 5l3.5.2.7 3.4 2.6 2.4-2 2.8.4 3.5-3.4.9L14 21l-2-2.2L10 21l-2.2-2.8-3.4-.9.4-3.5-2-2.8 2.6-2.4.7-3.4 3.5-.2z"/><path d="m8.7 12.2 2.2 2.2 4.4-4.5"/></symbol>
+    <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M7.5 8h9a5.5 5.5 0 0 1 5.4 6.6l-.5 2.6a2.7 2.7 0 0 1-4.7 1.2L15 16H9l-1.7 2.4a2.7 2.7 0 0 1-4.7-1.2l-.5-2.6A5.5 5.5 0 0 1 7.5 8z"/><path d="M7 11v4M5 13h4"/><circle cx="16" cy="12" r=".7" fill="currentColor"/><circle cx="18.5" cy="14.5" r=".7" fill="currentColor"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip-link" href="#discover">Skip to the mod library</a>
+
+<!-- ============================== HEADER ============================== -->
+<header class="site-header" id="site-header">
+  <div class="wrap header-inner">
+    <a class="logo" href="#top" aria-label="Moddeck home">
+      <svg class="logo-mark" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="11" fill="#C8F75A"/>
+        <path d="M18 7.2 29.4 12.8 18 18.4 6.6 12.8z" fill="#0A0D06"/>
+        <path d="m6.6 17.5 11.4 5.6 11.4-5.6" fill="none" stroke="#0A0D06" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="m6.6 22 11.4 5.6L29.4 22" fill="none" stroke="#0A0D06" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="logo-word">moddeck<span class="logo-dot">.</span></span>
+    </a>
+
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#discover">Discover</a>
+      <a href="#games">Games</a>
+      <a href="#desktop">Desktop app</a>
+    </nav>
+
+    <div class="header-actions">
+      <div class="header-auth" data-auth="guest">
+        <button class="btn btn-text btn-sm" type="button" data-action="open-login">Log in</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-action="open-register">Sign up</button>
+      </div>
+
+      <div class="user-menu" id="user-menu" data-auth="user" hidden>
+        <button class="user-trigger" id="user-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+          <span class="avatar avatar-sm" id="user-avatar">M</span>
+          <span class="user-trigger-name" id="user-name">User</span>
+          <svg class="icon icon-14"><use href="#i-chevron-down"/></svg>
+        </button>
+        <div class="user-dropdown" id="user-dropdown" role="menu" hidden>
+          <div class="user-dropdown-head">
+            <span class="avatar avatar-sm" id="user-avatar-2">M</span>
+            <div>
+              <strong id="user-name-2">User</strong>
+              <span id="user-email">you@example.com</span>
+            </div>
+          </div>
+          <div class="dropdown-sep"></div>
+          <button type="button" role="menuitem" data-action="my-uploads"><svg class="icon icon-16"><use href="#i-folder"/></svg> My uploads</button>
+          <button type="button" role="menuitem" data-action="open-upload"><svg class="icon icon-16"><use href="#i-upload"/></svg> Upload a mod</button>
+          <div class="dropdown-sep"></div>
+          <button type="button" role="menuitem" class="danger" data-action="logout"><svg class="icon icon-16"><use href="#i-log-out"/></svg> Sign out</button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-sm header-upload" type="button" data-action="open-upload">
+        <svg class="icon icon-16"><use href="#i-upload"/></svg>
+        <span>Upload mod</span>
+      </button>
+
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <svg class="icon icon-22"><use href="#i-menu"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="mobile-menu" id="mobile-menu" hidden>
+    <nav aria-label="Mobile">
+      <a href="#discover" data-close-menu>Discover</a>
+      <a href="#games" data-close-menu>Games</a>
+      <a href="#desktop" data-close-menu>Desktop app</a>
+    </nav>
+    <div class="mobile-menu-auth" data-auth="guest">
+      <button class="btn btn-ghost" type="button" data-action="open-login">Log in</button>
+      <button class="btn btn-primary" type="button" data-action="open-register">Create account</button>
+    </div>
+    <div class="mobile-menu-auth" data-auth="user" hidden>
+      <button class="btn btn-ghost" type="button" data-action="my-uploads"><svg class="icon icon-16"><use href="#i-folder"/></svg> My uploads</button>
+      <button class="btn btn-ghost" type="button" data-action="logout"><svg class="icon icon-16"><use href="#i-log-out"/></svg> Sign out of <span class="mobile-user-name">account</span></button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============================== HERO ============================== -->
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true">
+      <div class="hero-grid-lines"></div>
+      <div class="glow glow-lime"></div>
+      <div class="glow glow-violet"></div>
+    </div>
+
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <div class="eyebrow-pill reveal">
+          <span class="pulse-dot"></span>
+          Live mod library for every game
+          <span class="pill-sep"></span>
+          <span class="pill-soft">Web + Windows</span>
+        </div>
+
+        <h1 class="hero-title reveal reveal-1">
+          Post a mod.<br>
+          Watch it go<br>
+          <span class="accent-word">everywhere<span class="accent-dot">.</span></span>
+        </h1>
+
+        <p class="hero-lead reveal reveal-2">
+          Moddeck is the mod library that moves in real time. Pick the game, drop your file, hit publish — and it pops up on everyone's screen the second it goes live.
+        </p>
+
+        <div class="hero-ctas reveal reveal-3">
+          <button class="btn btn-primary btn-lg" type="button" data-action="open-upload">
+            <svg class="icon icon-18"><use href="#i-upload"/></svg>
+            Upload a mod
+          </button>
+          <a class="btn btn-glass btn-lg" href="#desktop">
+            <svg class="icon icon-18"><use href="#i-windows"/></svg>
+            Get the desktop app
+          </a>
+        </div>
+
+        <p class="hero-fineprint reveal reveal-3">
+          <svg class="icon icon-14"><use href="#i-check"/></svg> Free to join
+          <span class="dot-sep"></span>
+          <svg class="icon icon-14"><use href="#i-check"/></svg> No waiting for approval
+          <span class="dot-sep"></span>
+          <svg class="icon icon-14"><use href="#i-check"/></svg> Runs for $0
+        </p>
+
+        <dl class="hero-stats reveal reveal-4" aria-label="Moddeck community stats">
+          <div>
+            <dt>Mods shared</dt>
+            <dd id="stat-mods">0</dd>
+          </div>
+          <div>
+            <dt>Creators</dt>
+            <dd id="stat-creators">0</dd>
+          </div>
+          <div>
+            <dt>Total downloads</dt>
+            <dd id="stat-downloads">0</dd>
+          </div>
+          <div>
+            <dt>Games covered</dt>
+            <dd id="stat-games">0</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- Live desktop preview -->
+      <div class="hero-visual reveal reveal-2">
+        <div class="preview-stage">
+          <div class="preview-glow" aria-hidden="true"></div>
+
+          <div class="float-card float-drop" id="preview-drop" aria-live="polite">
+            <span class="float-drop-label"><span class="pulse-dot"></span> Latest drop</span>
+            <strong id="preview-drop-name">Waiting for mods…</strong>
+            <span id="preview-drop-game" class="float-drop-game">The live feed updates right here</span>
+          </div>
+
+          <div class="app-window" role="img" aria-label="Live preview of the Moddeck desktop app showing the latest mods">
+            <div class="app-titlebar">
+              <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="app-title"><svg class="logo-mark logo-mark-xs" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#C8F75A"/><path d="M18 7.2 29.4 12.8 18 18.4 6.6 12.8z" fill="#0A0D06"/><path d="m6.6 17.5 11.4 5.6 11.4-5.6" fill="none" stroke="#0A0D06" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="m6.6 22 11.4 5.6L29.4 22" fill="none" stroke="#0A0D06" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg> Moddeck Desktop <span class="app-title-tag">Preview</span></div>
+              <div class="app-window-meta"><svg class="icon icon-12"><use href="#i-windows"/></svg> Windows</div>
+            </div>
+
+            <div class="app-shell">
+              <aside class="app-sidebar">
+                <div class="app-side-brand">
+                  <svg class="logo-mark logo-mark-sm" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#C8F75A"/><path d="M18 7.2 29.4 12.8 18 18.4 6.6 12.8z" fill="#0A0D06"/><path d="m6.6 17.5 11.4 5.6 11.4-5.6" fill="none" stroke="#0A0D06" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="m6.6 22 11.4 5.6L29.4 22" fill="none" stroke="#0A0D06" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  <span>moddeck</span>
+                </div>
+                <div class="app-nav">
+                  <span class="app-nav-item is-active"><svg class="icon icon-14"><use href="#i-sparkles"/></svg> Discover</span>
+                  <span class="app-nav-item"><svg class="icon icon-14"><use href="#i-folder"/></svg> My uploads</span>
+                </div>
+                <span class="app-upload-mini"><svg class="icon icon-12"><use href="#i-plus"/></svg> Upload mod</span>
+                <div class="app-side-foot">
+                  <span class="app-avatar" id="preview-user-avatar">G</span>
+                  <div>
+                    <strong id="preview-user-name">Guest</strong>
+                    <span id="preview-user-sub">Sign in to sync</span>
+                  </div>
+                </div>
+              </aside>
+
+              <div class="app-main">
+                <div class="app-main-head">
+                  <div>
+                    <span class="app-kicker">Library</span>
+                    <h3>Discover</h3>
+                  </div>
+                  <span class="mini-live" id="preview-live"><span class="pulse-dot"></span> <span id="preview-live-text">Live</span></span>
+                </div>
+                <div class="app-search-row">
+                  <span class="app-search"><svg class="icon icon-13"><use href="#i-search"/></svg> Search mods, games, creators…</span>
+                  <span class="app-filter-dot">All games</span>
+                </div>
+                <div class="mini-feed" id="preview-list">
+                  <div class="mini-skeleton"><span></span><div><i></i><b></b></div></div>
+                  <div class="mini-skeleton"><span></span><div><i></i><b></b></div></div>
+                  <div class="mini-skeleton"><span></span><div><i></i><b></b></div></div>
+                </div>
+                <div class="app-main-foot">
+                  <span><span class="pulse-dot"></span> Updates live, no refresh</span>
+                  <span class="app-foot-count" id="preview-count">0 mods live</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="float-card float-live">
+            <span class="float-live-icon"><svg class="icon icon-16"><use href="#i-bolt"/></svg></span>
+            <div>
+              <strong>Published once, seen by everyone</strong>
+              <span>Live sync over Server-Sent Events</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="preview-caption">
+          <svg class="icon icon-16"><use href="#i-monitor"/></svg>
+          This page is a live preview of the desktop app — same feed, same account, same mods.
+          <a href="#desktop">Get the app <svg class="icon icon-12"><use href="#i-arrow-right"/></svg></a>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== MARQUEE ============================== -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track" id="marquee-track">
+      <span>Minecraft</span><i>✦</i><span>Skyrim</span><i>✦</i><span>GTA V</span><i>✦</i><span>Stardew Valley</span><i>✦</i><span>Baldur's Gate 3</span><i>✦</i><span>Cyberpunk 2077</span><i>✦</i><span>Elden Ring</span><i>✦</i><span>Terraria</span><i>✦</i><span>The Sims 4</span><i>✦</i><span>Lethal Company</span><i>✦</i><span>Fallout 4</span><i>✦</i><span>Hollow Knight</span><i>✦</i>
+    </div>
+  </div>
+
+  <!-- ============================== HOW IT WORKS ============================== -->
+  <section class="steps wrap" aria-label="How Moddeck works">
+    <article class="step-card">
+      <div class="step-top"><span class="step-num">01</span><span class="step-icon"><svg class="icon icon-18"><use href="#i-user"/></svg></span></div>
+      <h3>Grab an account</h3>
+      <p>Pick a username, add your email, and you're in. No credit card, no invite queue, no waiting.</p>
+    </article>
+    <article class="step-card">
+      <div class="step-top"><span class="step-num">02</span><span class="step-icon"><svg class="icon icon-18"><use href="#i-gamepad"/></svg></span></div>
+      <h3>Drop your mod + pick the game</h3>
+      <p>Tell people which game it's for, add a short pitch, and attach your file. Any format works.</p>
+    </article>
+    <article class="step-card step-card-live">
+      <div class="step-top"><span class="step-num">03</span><span class="step-icon"><svg class="icon icon-18"><use href="#i-bolt"/></svg></span></div>
+      <h3>It lands on every screen</h3>
+      <p>No refresh needed. Your mod appears live on the site and in every open desktop app at once.</p>
+    </article>
+  </section>
+
+  <!-- ============================== DISCOVER ============================== -->
+  <section class="section discover" id="discover">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Live library</span>
+          <h2>Fresh from the forge<span class="accent-dot">.</span></h2>
+        </div>
+        <div class="section-head-right">
+          <span class="live-pill" id="live-pill" title="New mods stream in automatically">
+            <span class="pulse-dot"></span>
+            <span id="live-text">Connecting to live feed…</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Browse by game -->
+      <div class="games-browser" id="games">
+        <div class="games-head">
+          <span class="games-title"><svg class="icon icon-15"><use href="#i-gamepad"/></svg> Browse by game</span>
+          <span class="games-summary" id="games-summary">No mods yet</span>
+        </div>
+        <div class="chip-row" id="game-chips" role="group" aria-label="Filter mods by game">
+          <button type="button" class="chip is-active" data-game-filter="">All games <span class="chip-count" id="chip-count-all">0</span></button>
+        </div>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="feed-toolbar">
+        <label class="search-box" for="search-input">
+          <svg class="icon icon-18"><use href="#i-search"/></svg>
+          <input id="search-input" type="search" placeholder="Search mods, games, creators…" autocomplete="off" spellcheck="false" aria-label="Search mods">
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        </label>
+        <div class="toolbar-right">
+          <button type="button" class="btn btn-ghost btn-sm toolbar-mine" id="mine-toggle" data-action="toggle-mine" aria-pressed="false" hidden>
+            <svg class="icon icon-16"><use href="#i-folder"/></svg> My uploads
+          </button>
+          <label class="select-wrap" for="sort-select">
+            <span class="select-label">Sort</span>
+            <select id="sort-select" class="select" aria-label="Sort mods">
+              <option value="new">Newest first</option>
+              <option value="trending">Trending now</option>
+              <option value="downloads">Most downloaded</option>
+            </select>
+            <svg class="icon icon-14 select-chevron"><use href="#i-chevron-down"/></svg>
+          </label>
+        </div>
+      </div>
+
+      <div class="feed-status">
+        <span id="feed-count">Loading the library…</span>
+        <button type="button" class="link-btn" id="clear-filters" hidden>Clear filters</button>
+      </div>
+
+      <div class="mod-grid" id="mod-grid" aria-live="polite" aria-busy="true"></div>
+
+      <div class="empty-state" id="feed-empty" hidden>
+        <div class="empty-art" aria-hidden="true">
+          <span class="empty-ring"></span>
+          <span class="empty-icon"><svg class="icon icon-26"><use href="#i-sparkles"/></svg></span>
+        </div>
+        <h3 id="feed-empty-title">The library is warming up.</h3>
+        <p id="feed-empty-text">Be the first to share a mod. Pick the game, drop a file, and watch it appear for everyone instantly.</p>
+        <button type="button" class="btn btn-primary" id="feed-empty-action" data-action="open-upload">
+          <svg class="icon icon-16"><use href="#i-upload"/></svg> Upload the first mod
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================== DESKTOP APP ============================== -->
+  <section class="section desktop-section" id="desktop">
+    <div class="wrap">
+      <div class="desktop-panel">
+        <div class="desktop-panel-glow" aria-hidden="true"></div>
+        <div class="desktop-copy">
+          <span class="eyebrow">Moddeck Desktop</span>
+          <h2>Take the library<br><span class="accent-word">off the browser<span class="accent-dot">.</span></span></h2>
+          <p class="desktop-lead">The website is a preview — the desktop app is the full experience. Sign in once, keep the feed open in the background, and let new mods come to you.</p>
+
+          <ul class="feature-list">
+            <li>
+              <span class="feature-icon"><svg class="icon icon-18"><use href="#i-bolt"/></svg></span>
+              <div><strong>Live, without lifting a finger</strong><p>New uploads and download counts stream into the app the moment they happen.</p></div>
+            </li>
+            <li>
+              <span class="feature-icon"><svg class="icon icon-18"><use href="#i-upload"/></svg></span>
+              <div><strong>Upload straight from your PC</strong><p>Pick the game, choose a file from disk, and publish. Progress is shown while it uploads.</p></div>
+            </li>
+            <li>
+              <span class="feature-icon"><svg class="icon icon-18"><use href="#i-download"/></svg></span>
+              <div><strong>Download anywhere you like</strong><p>Every mod saves to a folder you choose, with one click and no browser clutter.</p></div>
+            </li>
+          </ul>
+
+          <div class="download-card">
+            <div class="download-head">
+              <span class="win-badge"><svg class="icon icon-22"><use href="#i-windows"/></svg></span>
+              <div>
+                <strong>Moddeck for Windows</strong>
+                <span id="dl-meta">Windows 10 / 11 · 64-bit · v1.0.0</span>
+              </div>
+              <span class="free-tag">$0</span>
+            </div>
+            <a class="btn btn-primary btn-lg btn-download-app" id="download-btn" href="/downloads/ModdeckDesktop.exe" download="ModdeckDesktop.exe">
+              <svg class="icon icon-18"><use href="#i-download"/></svg>
+              <span id="download-btn-label">Download for Windows</span>
+              <span class="dl-size" id="dl-size"></span>
+            </a>
+            <p class="download-note">
+              <svg class="icon icon-14"><use href="#i-check"/></svg> Free forever
+              <span class="dot-sep"></span>
+              <svg class="icon icon-14"><use href="#i-check"/></svg> No installer needed
+              <span class="dot-sep"></span>
+              <svg class="icon icon-14"><use href="#i-check"/></svg> Portable <code>.exe</code>
+            </p>
+            <div class="server-url-note">
+              <svg class="icon icon-15"><use href="#i-link"/></svg>
+              <span>On the app's sign-in screen, use this site as your server: <code id="desktop-server-url">http://localhost:8080</code></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="desktop-visual" aria-hidden="true">
+          <div class="tour-glow"></div>
+
+          <div class="tour-card tour-upload">
+            <div class="tour-head">
+              <span class="tour-app-dot"><svg class="icon icon-13"><use href="#i-upload"/></svg></span>
+              <div><strong>Publish a mod</strong><span>Moddeck Desktop</span></div>
+              <span class="tour-head-x"><svg class="icon icon-12"><use href="#i-x"/></svg></span>
+            </div>
+            <div class="tour-field">
+              <label>Game</label>
+              <div class="tour-input tour-input-accent"><svg class="icon icon-13"><use href="#i-gamepad"/></svg> Stardew Valley</div>
+            </div>
+            <div class="tour-row">
+              <div class="tour-field">
+                <label>Mod name</label>
+                <div class="tour-input">Cozy Farm Overhaul</div>
+              </div>
+              <div class="tour-field tour-field-sm">
+                <label>Version</label>
+                <div class="tour-input">2.1.0</div>
+              </div>
+            </div>
+            <div class="tour-file">
+              <span class="tour-file-icon"><svg class="icon icon-16"><use href="#i-file"/></svg></span>
+              <div><strong>cozy-farm-overhaul.zip</strong><span>18.4 MB</span></div>
+              <span class="tour-file-check"><svg class="icon icon-12"><use href="#i-check"/></svg></span>
+            </div>
+            <div class="tour-progress"><span></span></div>
+            <div class="tour-upload-foot"><span>Uploading… 86%</span><span class="tour-publish">Publish mod</span></div>
+          </div>
+
+          <div class="tour-card tour-toast">
+            <span class="tour-toast-cover">SV</span>
+            <div><span class="tour-toast-kicker"><span class="pulse-dot"></span> New mod just dropped</span><strong>Cozy Farm Overhaul</strong><span class="tour-toast-sub">Stardew Valley · by pixelmoss</span></div>
+          </div>
+
+          <div class="tour-card tour-sync">
+            <span class="tour-sync-icon"><svg class="icon icon-16"><use href="#i-bolt"/></svg></span>
+            <div><strong>Synced live</strong><span>every open app got it in 0.2s</span></div>
+            <span class="tour-sync-bars"><i></i><i></i><i></i><i></i></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="desktop-foot">
+        <span><svg class="icon icon-15"><use href="#i-badge-check"/></svg> Built with .NET + WPF — a real native Windows app, not a browser wrapper.</span>
+        <span><svg class="icon icon-15"><use href="#i-link"/></svg> Works with any Moddeck server. Point it at yours on the sign-in screen.</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ============================== FOOTER ============================== -->
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="logo" href="#top" aria-label="Moddeck home">
+          <svg class="logo-mark" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#C8F75A"/><path d="M18 7.2 29.4 12.8 18 18.4 6.6 12.8z" fill="#0A0D06"/><path d="m6.6 17.5 11.4 5.6 11.4-5.6" fill="none" stroke="#0A0D06" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m6.6 22 11.4 5.6L29.4 22" fill="none" stroke="#0A0D06" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="logo-word">moddeck<span class="logo-dot">.</span></span>
+        </a>
+        <p>One live library for every game you mod. Share what you made, discover what everyone else is building — on the web and on your desktop.</p>
+        <span class="footer-badge"><span class="pulse-dot"></span> <span id="footer-live-text">Connecting live feed…</span></span>
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h4>Library</h4>
+          <a href="#discover">Discover mods</a>
+          <a href="#games">Browse by game</a>
+          <button type="button" data-action="open-upload">Upload a mod</button>
+        </div>
+        <div class="footer-col">
+          <h4>Desktop app</h4>
+          <a href="/downloads/ModdeckDesktop.exe" download="ModdeckDesktop.exe">Download for Windows</a>
+          <a href="#desktop">See what's inside</a>
+          <a href="#desktop">Server setup</a>
+        </div>
+        <div class="footer-col">
+          <h4>Account</h4>
+          <button type="button" data-auth="guest" data-action="open-login">Log in</button>
+          <button type="button" data-auth="guest" data-action="open-register">Create account</button>
+          <button type="button" data-auth="user" data-action="my-uploads" hidden>My uploads</button>
+          <button type="button" data-auth="user" data-action="logout" hidden>Sign out</button>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© <span id="year">2026</span> Moddeck. Share mods, not ads.</span>
+      <span>Mods are uploaded by the community and aren't virus-scanned. Only download from creators you trust.</span>
+    </div>
+  </div>
+</footer>
+
+<!-- ============================== AUTH DIALOG ============================== -->
+<dialog class="modal" id="auth-dialog" aria-labelledby="auth-heading">
+  <div class="modal-card auth-card">
+    <button class="modal-close" type="button" data-close-dialog="auth-dialog" aria-label="Close">
+      <svg class="icon icon-18"><use href="#i-x"/></svg>
+    </button>
+    <div class="auth-grid">
+      <aside class="auth-aside">
+        <div class="auth-aside-glow" aria-hidden="true"></div>
+        <a class="logo auth-aside-logo" href="#top" tabindex="-1" aria-hidden="true">
+          <svg class="logo-mark" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#C8F75A"/><path d="M18 7.2 29.4 12.8 18 18.4 6.6 12.8z" fill="#0A0D06"/><path d="m6.6 17.5 11.4 5.6 11.4-5.6" fill="none" stroke="#0A0D06" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="m6.6 22 11.4 5.6L29.4 22" fill="none" stroke="#0A0D06" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="logo-word">moddeck<span class="logo-dot">.</span></span>
+        </a>
+        <div class="auth-aside-copy">
+          <span class="auth-quote-mark">“</span>
+          <p>Ship the mod.<br>Skip the queue.<br><span>Everyone sees it the moment you hit publish.</span></p>
+        </div>
+        <ul class="auth-perks">
+          <li><svg class="icon icon-15"><use href="#i-check"/></svg> Free account, forever</li>
+          <li><svg class="icon icon-15"><use href="#i-check"/></svg> Uploads appear live for everyone</li>
+          <li><svg class="icon icon-15"><use href="#i-check"/></svg> Works on the web and desktop app</li>
+        </ul>
+        <div class="auth-aside-art" aria-hidden="true"><span>MOD</span><span>DECK</span></div>
+      </aside>
+
+      <div class="auth-main">
+        <div class="auth-head">
+          <span class="eyebrow" id="auth-eyebrow">Welcome back</span>
+          <h2 id="auth-heading">Sign in to Moddeck</h2>
+          <p id="auth-sub">Pick up where you left off, upload mods, and keep your library in sync.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Account options">
+          <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="login-form" data-auth-tab="login">Sign in</button>
+          <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="register-form" data-auth-tab="register">Create account</button>
+        </div>
+
+        <!-- Login form -->
+        <form class="auth-form" id="login-form" novalidate>
+          <div class="form-error" id="login-error" role="alert" hidden></div>
+          <div class="field">
+            <label for="login-identifier">Username or email</label>
+            <input id="login-identifier" name="identifier" type="text" autocomplete="username" placeholder="e.g. pixelmoss" maxlength="254" required>
+          </div>
+          <div class="field">
+            <div class="label-row"><label for="login-password">Password</label></div>
+            <div class="password-wrap">
+              <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Your password" maxlength="128" required>
+              <button type="button" class="password-toggle" data-toggle-password="login-password" aria-label="Show password"><svg class="icon icon-18"><use href="#i-eye"/></svg></button>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit" id="login-submit">
+            <span class="btn-label">Sign in</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+          <p class="auth-switch">New to Moddeck? <button type="button" class="link-btn" data-auth-tab="register">Create a free account</button></p>
+        </form>
+
+        <!-- Register form -->
+        <form class="auth-form" id="register-form" novalidate hidden>
+          <div class="form-error" id="register-error" role="alert" hidden></div>
+          <div class="field">
+            <label for="reg-username">Username</label>
+            <input id="reg-username" name="username" type="text" autocomplete="username" placeholder="3–20 letters, numbers, underscores" maxlength="20" required>
+            <span class="field-hint">This is the name people will see on your mods.</span>
+          </div>
+          <div class="field">
+            <label for="reg-email">Email</label>
+            <input id="reg-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" maxlength="254" required>
+          </div>
+          <div class="field">
+            <label for="reg-password">Password</label>
+            <div class="password-wrap">
+              <input id="reg-password" name="password" type="password" autocomplete="new-password" placeholder="At least 8 characters" maxlength="128" required>
+              <button type="button" class="password-toggle" data-toggle-password="reg-password" aria-label="Show password"><svg class="icon icon-18"><use href="#i-eye"/></svg></button>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit" id="register-submit">
+            <span class="btn-label">Create my account</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+          <p class="auth-switch">Already have an account? <button type="button" class="link-btn" data-auth-tab="login">Sign in instead</button></p>
+        </form>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============================== UPLOAD DIALOG ============================== -->
+<dialog class="modal" id="upload-dialog" aria-labelledby="upload-heading">
+  <div class="modal-card upload-card">
+    <div class="modal-head">
+      <div class="modal-head-title">
+        <span class="modal-head-icon"><svg class="icon icon-20"><use href="#i-upload"/></svg></span>
+        <div>
+          <span class="eyebrow">New release</span>
+          <h2 id="upload-heading">Drop a new mod</h2>
+        </div>
+      </div>
+      <button class="modal-close modal-close-inline" type="button" data-close-dialog="upload-dialog" aria-label="Close upload dialog">
+        <svg class="icon icon-18"><use href="#i-x"/></svg>
+      </button>
+    </div>
+
+    <form id="upload-form" novalidate>
+      <div class="modal-body upload-body">
+        <div class="form-error" id="upload-error" role="alert" hidden></div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="up-game">Which game is this mod for? <span class="req">*</span></label>
+            <button type="button" class="mini-help" id="quick-games-toggle" aria-expanded="false">Popular games</button>
+          </div>
+          <div class="input-with-icon">
+            <svg class="icon icon-16"><use href="#i-gamepad"/></svg>
+            <input id="up-game" name="game" type="text" list="popular-games" placeholder="Pick a game or type any title…" maxlength="60" autocomplete="off" required>
+          </div>
+          <datalist id="popular-games">
+            <option value="Minecraft"></option>
+            <option value="The Elder Scrolls V: Skyrim"></option>
+            <option value="Grand Theft Auto V"></option>
+            <option value="Stardew Valley"></option>
+            <option value="Baldur's Gate 3"></option>
+            <option value="Cyberpunk 2077"></option>
+            <option value="Elden Ring"></option>
+            <option value="Terraria"></option>
+            <option value="The Sims 4"></option>
+            <option value="Lethal Company"></option>
+            <option value="Fallout 4"></option>
+            <option value="Hollow Knight"></option>
+            <option value="Valheim"></option>
+            <option value="Among Us"></option>
+            <option value="Roblox"></option>
+            <option value="Fortnite"></option>
+            <option value="Palworld"></option>
+            <option value="Helldivers 2"></option>
+            <option value="Satisfactory"></option>
+            <option value="RimWorld"></option>
+          </datalist>
+          <div class="quick-games" id="quick-games" hidden>
+            <button type="button" data-game-pick="Minecraft">Minecraft</button>
+            <button type="button" data-game-pick="The Elder Scrolls V: Skyrim">Skyrim</button>
+            <button type="button" data-game-pick="Grand Theft Auto V">GTA V</button>
+            <button type="button" data-game-pick="Stardew Valley">Stardew Valley</button>
+            <button type="button" data-game-pick="Baldur's Gate 3">Baldur's Gate 3</button>
+            <button type="button" data-game-pick="Cyberpunk 2077">Cyberpunk 2077</button>
+            <button type="button" data-game-pick="Terraria">Terraria</button>
+            <button type="button" data-game-pick="The Sims 4">The Sims 4</button>
+            <button type="button" data-game-pick="Lethal Company">Lethal Company</button>
+            <button type="button" data-game-pick="Elden Ring">Elden Ring</button>
+          </div>
+          <span class="field-hint">Not on the list? No problem — type any game name.</span>
+        </div>
+
+        <div class="form-row">
+          <div class="field field-grow">
+            <label for="up-name">Mod name <span class="req">*</span></label>
+            <input id="up-name" name="name" type="text" placeholder="e.g. Cozy Farm Overhaul" maxlength="80" required>
+          </div>
+          <div class="field field-version">
+            <label for="up-version">Version</label>
+            <input id="up-version" name="version" type="text" value="1.0.0" maxlength="24" placeholder="1.0.0">
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="up-summary">Short summary <span class="req">*</span></label>
+            <span class="char-count"><span id="summary-count">0</span>/200</span>
+          </div>
+          <input id="up-summary" name="summary" type="text" placeholder="One sentence on what makes this mod worth downloading." maxlength="200" required>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="up-description">Details <span class="optional">optional</span></label>
+            <span class="char-count"><span id="description-count">0</span>/2000</span>
+          </div>
+          <textarea id="up-description" name="description" rows="3" placeholder="Features, install notes, requirements, load order…" maxlength="2000"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="up-tags">Tags <span class="optional">optional</span></label>
+          <input id="up-tags" name="tags" type="text" placeholder="e.g. graphics, quality-of-life, multiplayer" maxlength="120">
+          <span class="field-hint">Separate up to 5 tags with commas.</span>
+        </div>
+
+        <div class="field">
+          <div class="label-row">
+            <label for="up-file">Mod file <span class="req">*</span></label>
+            <span class="char-count">Any file type · up to <span id="upload-limit-label">300 MB</span></span>
+          </div>
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Choose or drop a mod file">
+            <input id="up-file" type="file" hidden>
+            <div class="dz-empty" id="dz-empty">
+              <span class="dz-icon"><svg class="icon icon-22"><use href="#i-upload"/></svg></span>
+              <div class="dz-copy">
+                <strong>Drop your mod file here</strong>
+                <span>or <span class="dz-browse">browse your computer</span></span>
+              </div>
+            </div>
+            <div class="dz-file" id="dz-file" hidden>
+              <span class="dz-file-icon"><svg class="icon icon-20"><use href="#i-file"/></svg></span>
+              <div class="dz-file-copy">
+                <strong id="dz-filename">mod.zip</strong>
+                <span id="dz-filesize">0 MB</span>
+              </div>
+              <button type="button" class="dz-remove" id="dz-remove" aria-label="Remove selected file"><svg class="icon icon-16"><use href="#i-x"/></svg></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="upload-progress" id="up-progress" hidden>
+          <div class="upload-progress-head"><span id="up-progress-text">Uploading…</span><span id="up-progress-pct">0%</span></div>
+          <div class="progress-track"><span id="up-progress-bar"></span></div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <span class="publish-live-note"><span class="pulse-dot"></span> Goes live for everyone the second you publish</span>
+        <div class="modal-actions-right">
+          <button type="button" class="btn btn-ghost" data-close-dialog="upload-dialog" id="upload-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="upload-submit">
+            <svg class="icon icon-16"><use href="#i-bolt"/></svg>
+            <span class="btn-label">Publish mod</span>
+            <span class="spinner" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- ============================== MOD DETAIL DIALOG ============================== -->
+<dialog class="modal" id="mod-dialog" aria-labelledby="mod-dialog-title">
+  <div class="modal-card mod-detail-card" id="mod-detail"></div>
+</dialog>
+
+<!-- ============================== TOASTS ============================== -->
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script src="/app.js" defer></script>
+<script src="/app-modals.js" defer></script>
+</body>
+</html>

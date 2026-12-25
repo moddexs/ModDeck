@@ -78,6 +78,16 @@ def make_zip(name: str, target_size: int) -> bytes:
     return buffer.getvalue()
 
 
+class LocalFriendlyCookiePolicy(http.cookiejar.DefaultCookiePolicy):
+    """Lets Secure cookies work when seeding a Codespace through its local http://127.0.0.1 port."""
+
+    def return_ok_secure(self, cookie, request):
+        host = (urllib.parse.urlsplit(request.get_full_url()).hostname or "").lower()
+        if cookie.secure and host in ("127.0.0.1", "localhost", "::1"):
+            return True
+        return super().return_ok_secure(cookie, request)
+
+
 def request(opener, method, url, data=None, headers=None):
     req = urllib.request.Request(url, data=data, method=method, headers=headers or {})
     try:
@@ -102,7 +112,7 @@ def main() -> int:
 
     openers = {}
     for username, email in USERS:
-        jar = http.cookiejar.CookieJar()
+        jar = http.cookiejar.CookieJar(policy=LocalFriendlyCookiePolicy())
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
         status, payload = request(
             opener, "POST", f"{base}/api/auth/register",

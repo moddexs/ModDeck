@@ -26,6 +26,7 @@ import secrets
 import shutil
 import socket
 import sqlite3
+import struct
 import sys
 import threading
 import time
@@ -138,6 +139,212 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
+# ---------------------------------------------------------------------------
+# Encryption at rest (ChaCha20-Poly1305 per RFC 8439, standard library only)
+# ---------------------------------------------------------------------------
+#
+# Private account fields (emails) are encrypted with a 256-bit key that lives
+# outside the database: either the MODDECK_SECRET_KEY environment variable /
+# Codespaces secret, or <data-dir>/secret.key generated on first start.
+# Passwords are never stored (PBKDF2-SHA256) and session tokens are only
+# stored as SHA-256 hashes, so neither can be read even with the key.
+
+SECRET_KEY_ENV = "MODDECK_SECRET_KEY"
+SECRET_KEY_FILE = "secret.key"
+ENC_PREFIX = "enc:v1:"
+_EMAIL_AAD = b"moddeck:email:v1"
+
+# Uploaded mod files are stored encrypted as: MAGIC (8) + random salt (16) + frames of [4-byte length][sealed chunk].
+UPLOAD_MAGIC = b"MDECKENC"
+UPLOAD_ENC_SUFFIX = ".enc"
+FILE_SALT_BYTES = 16
+FILE_CHUNK_BYTES = 64 * 1024
+AEAD_TAG_BYTES = 16
+MOD_FILE_AAD = b"moddeck:file:v1:"
+
+
+def _rotl32(value: int, bits: int) -> int:
+    return ((value << bits) & 0xFFFFFFFF) | (value >> (32 - bits))
+
+
+def _chacha20_block(key: bytes, counter: int, nonce: bytes) -> bytes:
+    state = [
+        0x61707865, 0x3320646E, 0x79622D32, 0x6B206574,
+        *struct.unpack("<8I", key),
+        counter & 0xFFFFFFFF,
+        *struct.unpack("<3I", nonce),
+    ]
+    working = state[:]
+
+    def quarter_round(a: int, b: int, c: int, d: int) -> None:
+        working[a] = (working[a] + working[b]) & 0xFFFFFFFF
+        working[d] = _rotl32(working[d] ^ working[a], 16)
+        working[c] = (working[c] + working[d]) & 0xFFFFFFFF
+        working[b] = _rotl32(working[b] ^ working[c], 12)
+        working[a] = (working[a] + working[b]) & 0xFFFFFFFF
+        working[d] = _rotl32(working[d] ^ working[a], 8)
+        working[c] = (working[c] + working[d]) & 0xFFFFFFFF
+        working[b] = _rotl32(working[b] ^ working[c], 7)
+
+    for _ in range(10):
+        quarter_round(0, 4, 8, 12)
+        quarter_round(1, 5, 9, 13)
+        quarter_round(2, 6, 10, 14)
+        quarter_round(3, 7, 11, 15)
+        quarter_round(0, 5, 10, 15)
+        quarter_round(1, 6, 11, 12)
+        quarter_round(2, 7, 8, 13)
+        quarter_round(3, 4, 9, 14)
+
+    return struct.pack("<16I", *(((working[i] + state[i]) & 0xFFFFFFFF) for i in range(16)))
+
+
+def _chacha20_xor(key: bytes, nonce: bytes, data: bytes, counter: int = 1) -> bytes:
+    output = bytearray(len(data))
+    for offset in range(0, len(data), 64):
+        block = _chacha20_block(key, counter, nonce)
+        counter += 1
+        chunk = data[offset:offset + 64]
+        for index, byte in enumerate(chunk):
+            output[offset + index] = byte ^ block[index]
+    return bytes(output)
+
+
+def _poly1305(key: bytes, message: bytes) -> bytes:
+    r = int.from_bytes(key[:16], "little") & 0x0FFFFFFC0FFFFFFC0FFFFFFC0FFFFFFF
+    s = int.from_bytes(key[16:32], "little")
+    modulus = (1 << 130) - 5
+    accumulator = 0
+    for offset in range(0, len(message), 16):
+        chunk = message[offset:offset + 16]
+        accumulator = ((accumulator + int.from_bytes(chunk + b"\x01", "little")) * r) % modulus
+    return ((accumulator + s) & ((1 << 128) - 1)).to_bytes(16, "little")
+
+
+def _pad16(data: bytes) -> bytes:
+    return b"\x00" * ((16 - len(data) % 16) % 16)
+
+
+def _aead_tag(otk: bytes, aad: bytes, ciphertext: bytes) -> bytes:
+    mac_data = aad + _pad16(aad) + ciphertext + _pad16(ciphertext) + struct.pack("<QQ", len(aad), len(ciphertext))
+    return _poly1305(otk, mac_data)
+
+
+def aead_encrypt(key: bytes, nonce: bytes, plaintext: bytes, aad: bytes = b"") -> bytes:
+    otk = _chacha20_block(key, 0, nonce)[:32]
+    ciphertext = _chacha20_xor(key, nonce, plaintext)
+    return ciphertext + _aead_tag(otk, aad, ciphertext)
+
+
+def aead_decrypt(key: bytes, nonce: bytes, payload: bytes, aad: bytes = b"") -> bytes:
+    if len(payload) < 16:
+        raise ValueError("Encrypted value is too short")
+    ciphertext, tag = payload[:-16], payload[-16:]
+    otk = _chacha20_block(key, 0, nonce)[:32]
+    if not hmac.compare_digest(tag, _aead_tag(otk, aad, ciphertext)):
+        raise ValueError("Encrypted value failed authentication")
+    return _chacha20_xor(key, nonce, ciphertext)
+
+
+def decode_secret_key(text: str) -> bytes:
+    """Accept a 32-byte key as base64 / urlsafe-base64 or as 64 hex characters."""
+    cleaned = "".join(text.split())
+    if len(cleaned) == 64:
+        try:
+            raw = bytes.fromhex(cleaned)
+            if len(raw) == 32:
+                return raw
+        except ValueError:
+            pass
+    try:
+        raw = base64.urlsafe_b64decode(cleaned + "=" * (-len(cleaned) % 4))
+    except Exception as exc:
+        raise ValueError("key is not valid base64 or hex") from exc
+    if len(raw) != 32:
+        raise ValueError("key must decode to exactly 32 bytes")
+    return raw
+
+
+def load_or_create_secret_key(data_dir: Path) -> bytes:
+    """Load the encryption key from MODDECK_SECRET_KEY or <data-dir>/secret.key (created if missing)."""
+    env_value = os.environ.get(SECRET_KEY_ENV, "").strip()
+    if env_value:
+        try:
+            return decode_secret_key(env_value)
+        except ValueError as exc:
+            raise SystemExit(f"Cannot start ModDeck: {SECRET_KEY_ENV} is invalid ({exc}).")
+    key_path = data_dir / SECRET_KEY_FILE
+    if key_path.is_file():
+        try:
+            return decode_secret_key(key_path.read_text(encoding="utf-8"))
+        except ValueError as exc:
+            raise SystemExit(
+                f"Cannot start ModDeck: {key_path} is not a valid key ({exc}). "
+                "Restore the key or remove the file to generate a new one (existing emails become unreadable)."
+            )
+    raw = secrets.token_bytes(32)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(key_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        os.write(fd, base64.urlsafe_b64encode(raw) + b"\n")
+    finally:
+        os.close(fd)
+    try:
+        os.chmod(key_path, 0o600)
+    except OSError:
+        pass
+    return raw
+
+
+class SecretBox:
+    """Encrypts private account fields at rest and derives a keyed lookup digest."""
+
+    def __init__(self, key: bytes):
+        self._key = key
+
+    def encrypt(self, plaintext: str, aad: bytes = _EMAIL_AAD) -> str:
+        if not plaintext:
+            return ""
+        nonce = secrets.token_bytes(12)
+        sealed = aead_encrypt(self._key, nonce, plaintext.encode("utf-8"), aad)
+        return ENC_PREFIX + b64e(nonce + sealed)
+
+    def decrypt(self, token: str, aad: bytes = _EMAIL_AAD) -> str:
+        """Decrypt a stored value; returns '' if it cannot be read (for example after a key change)."""
+        if not token:
+            return ""
+        if not token.startswith(ENC_PREFIX):
+            return token
+        try:
+            raw = base64.b64decode(token[len(ENC_PREFIX):])
+            return aead_decrypt(self._key, raw[:12], raw[12:], aad).decode("utf-8")
+        except Exception:
+            return ""
+
+    def lookup(self, value: str) -> str:
+        """Deterministic keyed digest (HMAC-SHA256) so encrypted emails can still be matched on login."""
+        return hmac.new(self._key, b"moddeck:email-lookup:v1:" + value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+    def _file_chunk_cipher(self, file_salt: bytes, index: int) -> tuple[bytes, bytes]:
+        derived = hmac.new(
+            self._key, MOD_FILE_AAD + file_salt + struct.pack(">Q", index), hashlib.sha512
+        ).digest()
+        return derived[:32], derived[32:44]
+
+    def seal_file_chunk(self, chunk: bytes, file_salt: bytes, index: int) -> bytes:
+        key, nonce = self._file_chunk_cipher(file_salt, index)
+        aad = MOD_FILE_AAD + file_salt + struct.pack(">QI", index, len(chunk))
+        return aead_encrypt(key, nonce, chunk, aad)
+
+    def open_file_chunk(self, sealed: bytes, file_salt: bytes, index: int) -> bytes:
+        key, nonce = self._file_chunk_cipher(file_salt, index)
+        plain_len = len(sealed) - AEAD_TAG_BYTES
+        if plain_len < 0:
+            raise ValueError("Encrypted file chunk is too short")
+        aad = MOD_FILE_AAD + file_salt + struct.pack(">QI", index, plain_len)
+        return aead_decrypt(key, nonce, sealed, aad)
+
+
 def clean_single_line(value: Any, max_len: int) -> str:
     if not isinstance(value, str):
         return ""
@@ -216,8 +423,9 @@ def format_size(num_bytes: int) -> str:
 
 
 class Database:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, box: SecretBox):
         self.path = Path(path)
+        self.box = box
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.init_schema()
 
@@ -244,7 +452,8 @@ class Database:
                 CREATE TABLE IF NOT EXISTS users (
                     id TEXT PRIMARY KEY,
                     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-                    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    email_enc TEXT NOT NULL DEFAULT '',
+                    email_lookup TEXT NOT NULL DEFAULT '',
                     password_hash TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
@@ -279,6 +488,65 @@ class Database:
                 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
                 """
             )
+        self._migrate_legacy_users()
+        with self.connect() as conn:
+            conn.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lookup ON users(email_lookup) WHERE email_lookup <> ''"
+            )
+
+    def _migrate_legacy_users(self) -> None:
+        """Upgrade databases created before encryption: plaintext email -> ciphertext + keyed lookup."""
+        conn = sqlite3.connect(str(self.path), timeout=20, isolation_level=None)
+        try:
+            conn.execute("PRAGMA busy_timeout = 20000")
+            conn.execute("PRAGMA foreign_keys = OFF")
+            columns = [row[1] for row in conn.execute("PRAGMA table_info(users)").fetchall()]
+            if not columns or "email" not in columns or "email_enc" in columns:
+                return
+            rows = conn.execute("SELECT id, username, email, password_hash, created_at FROM users").fetchall()
+            conn.execute("PRAGMA secure_delete = ON")
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                conn.execute("DROP TABLE IF EXISTS users_encrypted")
+                conn.execute(
+                    """
+                    CREATE TABLE users_encrypted (
+                        id TEXT PRIMARY KEY,
+                        username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                        email_enc TEXT NOT NULL DEFAULT '',
+                        email_lookup TEXT NOT NULL DEFAULT '',
+                        password_hash TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    )
+                    """
+                )
+                for user_id, username, email, password_hash, created_at in rows:
+                    email_clean = (email or "").strip().lower()
+                    conn.execute(
+                        "INSERT INTO users_encrypted (id, username, email_enc, email_lookup, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                        (
+                            user_id,
+                            username,
+                            self.box.encrypt(email_clean),
+                            self.box.lookup(email_clean) if email_clean else "",
+                            password_hash,
+                            created_at,
+                        ),
+                    )
+                conn.execute("DROP TABLE users")
+                conn.execute("ALTER TABLE users_encrypted RENAME TO users")
+                conn.execute(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lookup ON users(email_lookup) WHERE email_lookup <> ''"
+                )
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+            # Scrub the old plaintext out of freed pages and the write-ahead log.
+            conn.execute("VACUUM")
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        finally:
+            conn.close()
 
     # -- users & sessions ---------------------------------------------------
 
@@ -286,26 +554,34 @@ class Database:
         user_id = secrets.token_hex(12)
         created_at = now_iso()
         password_hash = hash_password(password)
+        email_clean = email.strip().lower()
         with self.connect() as conn:
             conn.execute(
-                "INSERT INTO users (id, username, email, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
-                (user_id, username, email, password_hash, created_at),
+                "INSERT INTO users (id, username, email_enc, email_lookup, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    user_id,
+                    username,
+                    self.box.encrypt(email_clean),
+                    self.box.lookup(email_clean),
+                    password_hash,
+                    created_at,
+                ),
             )
-        return {"id": user_id, "username": username, "email": email, "createdAt": created_at}
+        return {"id": user_id, "username": username, "email": email_clean, "createdAt": created_at}
 
     def find_user_for_login(self, identifier: str) -> sqlite3.Row | None:
         with self.connect() as conn:
             return conn.execute(
-                "SELECT * FROM users WHERE username = ? COLLATE NOCASE OR email = ? COLLATE NOCASE",
-                (identifier, identifier),
+                "SELECT * FROM users WHERE username = ? COLLATE NOCASE OR email_lookup = ?",
+                (identifier, self.box.lookup(identifier.strip().lower())),
             ).fetchone()
 
     def username_or_email_taken(self, username: str, email: str) -> str | None:
         with self.connect() as conn:
-            row = conn.execute("SELECT username, email FROM users WHERE username = ? COLLATE NOCASE", (username,)).fetchone()
+            row = conn.execute("SELECT 1 FROM users WHERE username = ? COLLATE NOCASE", (username,)).fetchone()
             if row:
                 return "That username is already taken. Try another one."
-            row = conn.execute("SELECT username, email FROM users WHERE email = ? COLLATE NOCASE", (email,)).fetchone()
+            row = conn.execute("SELECT 1 FROM users WHERE email_lookup = ?", (self.box.lookup(email.strip().lower()),)).fetchone()
             if row:
                 return "An account already exists for that email. Try signing in."
         return None
@@ -330,7 +606,7 @@ class Database:
         with self.connect() as conn:
             row = conn.execute(
                 """
-                SELECT u.id, u.username, u.email, u.created_at
+                SELECT u.id, u.username, u.email_enc, u.created_at
                 FROM sessions s JOIN users u ON u.id = s.user_id
                 WHERE s.token_hash = ? AND s.expires_at > ?
                 """,
@@ -338,7 +614,12 @@ class Database:
             ).fetchone()
         if not row:
             return None
-        return {"id": row["id"], "username": row["username"], "email": row["email"], "createdAt": row["created_at"]}
+        return {
+            "id": row["id"],
+            "username": row["username"],
+            "email": self.box.decrypt(row["email_enc"]),
+            "createdAt": row["created_at"],
+        }
 
     def delete_session(self, token: str) -> None:
         if not token:
@@ -536,7 +817,8 @@ class AppContext:
         self.max_upload_bytes = max_upload_bytes
         self.uploads_dir.mkdir(parents=True, exist_ok=True)
         self.downloads_dir.mkdir(parents=True, exist_ok=True)
-        self.db = Database(self.data_dir / "moddeck.db")
+        self.box = SecretBox(load_or_create_secret_key(self.data_dir))
+        self.db = Database(self.data_dir / "moddeck.db", self.box)
         self.broker = EventBroker()
         self.started_at = time.time()
         self._app_info_lock = threading.Lock()
@@ -870,16 +1152,28 @@ class ModdeckHandler(BaseHTTPRequestHandler):
             self._error(404, "The mod file is missing from the server")
             return
         filename = mod["filename"]
+        encrypted = False
+        file_salt = b""
         try:
             handle = path.open("rb")
-            file_size = os.fstat(handle.fileno()).st_size
+            encrypted = handle.read(len(UPLOAD_MAGIC)) == UPLOAD_MAGIC
+            if encrypted:
+                file_salt = handle.read(FILE_SALT_BYTES)
+                if len(file_salt) != FILE_SALT_BYTES:
+                    handle.close()
+                    self._error(500, "The stored mod file is damaged")
+                    return
+                file_size = int(mod["sizeBytes"])
+            else:
+                handle.seek(0)
+                file_size = os.fstat(handle.fileno()).st_size
         except OSError:
             self._error(404, "The mod file is missing from the server")
             return
         with handle:
             self._response_started = True
             self.send_response(200)
-            ctype = "application/zip" if path.suffix.lower() == ".zip" else "application/octet-stream"
+            ctype = "application/zip" if (encrypted or path.suffix.lower() == ".zip") and filename.lower().endswith(".zip") else "application/octet-stream"
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(file_size))
             self.send_header("Content-Disposition", content_disposition(filename))
@@ -892,7 +1186,35 @@ class ModdeckHandler(BaseHTTPRequestHandler):
             downloads = self.ctx.db.increment_download(mod_id)
             if downloads is not None:
                 self.ctx.broker.publish("mod:download", id=mod_id, downloads=downloads)
-            shutil.copyfileobj(handle, self.wfile, length=64 * 1024)
+            try:
+                if not encrypted:
+                    shutil.copyfileobj(handle, self.wfile, length=64 * 1024)
+                    return
+                sent = 0
+                chunk_index = 0
+                while True:
+                    header = handle.read(4)
+                    if not header:
+                        break
+                    if len(header) != 4:
+                        raise ValueError("Encrypted mod file has a truncated chunk header")
+                    sealed_len = struct.unpack(">I", header)[0]
+                    if sealed_len < AEAD_TAG_BYTES or sealed_len > FILE_CHUNK_BYTES + AEAD_TAG_BYTES:
+                        raise ValueError("Encrypted mod file has an unexpected chunk size")
+                    sealed = handle.read(sealed_len)
+                    if len(sealed) != sealed_len:
+                        raise ValueError("Encrypted mod file has a truncated chunk")
+                    plain = self.ctx.box.open_file_chunk(sealed, file_salt, chunk_index)
+                    chunk_index += 1
+                    sent += len(plain)
+                    self.wfile.write(plain)
+                if sent != file_size:
+                    raise ValueError("Encrypted mod file does not match its recorded size")
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                self.close_connection = True
+            except Exception:
+                traceback.print_exc()
+                self.close_connection = True
 
     def _resolve_mod_file(self, mod_id: str) -> Path | None:
         stored_name = self.ctx.db.get_stored_name(mod_id)
@@ -1076,7 +1398,12 @@ class ModdeckHandler(BaseHTTPRequestHandler):
             self._error(401, "Incorrect username/email or password.")
             return
         self._clear_login_failures(client_key)
-        user = {"id": row["id"], "username": row["username"], "email": row["email"], "createdAt": row["created_at"]}
+        user = {
+            "id": row["id"],
+            "username": row["username"],
+            "email": self.ctx.box.decrypt(row["email_enc"]),
+            "createdAt": row["created_at"],
+        }
         token = self.ctx.db.create_session(user["id"])
         self._json(200, {"user": user}, extra_headers={"Set-Cookie": self._session_cookie(token, SESSION_DAYS * 86400)})
 
@@ -1141,17 +1468,24 @@ class ModdeckHandler(BaseHTTPRequestHandler):
         ext = os.path.splitext(filename)[1].lower()
         ext = ext if re.fullmatch(r"\.[a-z0-9]{1,8}", ext) else ""
         tmp_path = self.ctx.uploads_dir / f".{mod_id}.uploading"
-        final_path = self.ctx.uploads_dir / f"{mod_id}{ext}"
+        final_path = self.ctx.uploads_dir / f"{mod_id}{ext}{UPLOAD_ENC_SUFFIX}"
+        file_salt = secrets.token_bytes(FILE_SALT_BYTES)
         digest = hashlib.sha256()
         remaining = length
+        chunk_index = 0
         try:
             with tmp_path.open("wb") as handle:
+                handle.write(UPLOAD_MAGIC)
+                handle.write(file_salt)
                 while remaining > 0:
-                    chunk = self.rfile.read(min(64 * 1024, remaining))
+                    chunk = self.rfile.read(min(FILE_CHUNK_BYTES, remaining))
                     if not chunk:
                         raise ConnectionError("Client closed the upload early")
-                    handle.write(chunk)
                     digest.update(chunk)
+                    sealed = self.ctx.box.seal_file_chunk(chunk, file_salt, chunk_index)
+                    handle.write(struct.pack(">I", len(sealed)))
+                    handle.write(sealed)
+                    chunk_index += 1
                     remaining -= len(chunk)
             os.replace(tmp_path, final_path)
         except Exception:
@@ -1324,6 +1658,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.host in {"0.0.0.0", "::", ""}:
             print(f"                  http://{ip}:{port}")
     print(f"  Storage:        {Path(args.data_dir).resolve()}")
+    key_source = f"{SECRET_KEY_ENV} environment secret" if os.environ.get(SECRET_KEY_ENV, "").strip() else str((server.ctx.data_dir / SECRET_KEY_FILE).resolve())
+    print(f"  Encryption:     at rest (emails + mod files are encrypted; passwords are hashed)")
+    print(f"  Encryption key: {key_source}")
+    codespace = os.environ.get("CODESPACE_NAME", "").strip()
+    codespace_domain = os.environ.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "").strip()
+    if codespace and codespace_domain:
+        print(f"  GitHub Codespace: https://{codespace}-{port}.{codespace_domain}")
     print("  Press Ctrl+C to stop.")
     print("")
     sys.stdout.flush()

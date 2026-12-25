@@ -1,0 +1,20 @@
+{
+  "name": "ModDeck Server",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13-bookworm",
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "ModDeck server",
+      "protocol": "https",
+      "onAutoForward": "openBrowser",
+      "visibility": "private"
+    }
+  },
+  "postStartCommand": "bash .devcontainer/start.sh",
+  "remoteEnv": {
+    "MODDECK_HOST": "0.0.0.0",
+    "MODDECK_PORT": "8080",
+    "MODDECK_DATA_DIR": "${containerWorkspaceFolder}/data",
+    "MODDECK_SECURE_COOKIES": "1"
+  }
+}
